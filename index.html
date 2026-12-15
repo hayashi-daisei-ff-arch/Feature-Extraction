@@ -4,36 +4,42 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>特徴空間エクスプローラ</title>
-<meta name="claude:search" content="手書き数字（MNIST）の画像から特徴量を求め，2つの特徴量を軸にした散布図（特徴空間）で数字の分かれ方を確かめる教材ページ．数字の組，横軸・縦軸の特徴量，しきい値を選ぶと散布図が更新され，点を選ぶとその画像と特徴量の値が表示される．青と白を基調にした講義用の対話型デモ．">
+<meta name="claude:search" content="手書き数字（MNIST）の画像から特徴量を求め，散布図（特徴空間）で数字の分かれ方を確かめ，分類を試す教材ページ．特徴空間タブでは特徴量としきい値を選んで点の配置を観察し，分類タブでは直線や折れ線の境界を自分で引くか，k近傍法で境界を作り，学習データとテストデータの正解率を比べる．青と白を基調にした講義用の対話型デモ．">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
 /* VOICE: 講義資料と同じ，落ち着いた説明調．IDEA: 講義スライドの図をそのまま操作できる実験台．
-   PICTURE: 大きな散布図（特徴空間）と，選んだ画像のしきい値表示．COLOUR and TYPE: 白地に講義の青#0070C0，2クラス目に橙，Noto Sans JP．
-   LAYOUT: 上に短い見出し，その下に散布図（左）と操作パネル（右），以下にサンプル画像と特徴量の定義．600px以下は縦積み． */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1620);--ink:light-dark(#1f2328,#e6edf3);--mute:light-dark(#5b6470,#9aa7b4);--line:light-dark(#d6dde5,#2b3846);--panel:light-dark(#f3f7fb,#152230);--blue:light-dark(#0070c0,#5aa9ff);--a:light-dark(#0070c0,#5aa9ff);--b:light-dark(#e46c0a,#ff9a4d);--onblue:#fff}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+   PICTURE: 大きな散布図（特徴空間）と，分類タブでは色分けした境界の領域．COLOUR and TYPE: 白地に講義の青#0070C0，2クラス目に橙，Noto Sans JP．
+   LAYOUT: 見出しとタブ，その下に散布図（左）と操作パネル（右）．600px以下は縦積み． */
+:root{color-scheme:light;--bg:#ffffff;--ink:#1f2328;--mute:#5b6470;--line:#d6dde5;--panel:#f3f7fb;--blue:#0070c0;--a:#0070c0;--b:#e46c0a;--onblue:#fff}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0e1620;--ink:#e6edf3;--mute:#9aa7b4;--line:#2b3846;--panel:#152230;--blue:#5aa9ff;--a:#5aa9ff;--b:#ff9a4d;--onblue:#0e1620}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0e1620;--ink:#e6edf3;--mute:#9aa7b4;--line:#2b3846;--panel:#152230;--blue:#5aa9ff;--a:#5aa9ff;--b:#ff9a4d;--onblue:#0e1620}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans JP","Hiragino Sans","Meiryo UI","Meiryo",sans-serif;overflow-x:clip}
 .band{padding:clamp(20px,3vw,40px) max(4vw,16px);max-width:1240px;margin:0 auto}
 h1,h2{line-height:1.15;text-wrap:balance;margin:0}h2{font-size:22px;color:var(--blue);margin-bottom:14px}
-.fig{position:relative;min-height:340px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.fig{position:relative;min-height:340px}.fig>svg,.fig>canvas{position:absolute;inset:0;width:100%;height:100%}
 .scroll{overflow-x:auto}code{overflow-wrap:anywhere;font-size:15px}
 button,select,input{font:inherit;color:inherit}
 :focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+[hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 
 <style>
-.top{padding-bottom:8px}.top h1{font-size:clamp(28px,4vw,40px);color:var(--blue)}
+.top{padding-bottom:4px}.top h1{font-size:clamp(28px,4vw,40px);color:var(--blue)}
 .top p{margin:10px 0 0;max-width:62em}.top .sub{color:var(--mute);font-size:14px;margin-top:6px}
+.tabs{display:flex;gap:8px;margin-top:18px;flex-wrap:wrap}
+.tabs a{display:inline-flex;align-items:center;min-height:44px;padding:0 20px;border-radius:22px;border:1px solid var(--line);color:var(--ink);text-decoration:none;font-weight:500}
+.tabs a[aria-current=page]{background:var(--blue);border-color:var(--blue);color:var(--onblue)}
 </style>
 <header class="band top">
   <h1>特徴空間エクスプローラ</h1>
-  <p>手書き数字の画像から特徴量を求め，2つの特徴量を軸にした散布図（特徴空間）で，数字の点の集まりが分かれるかを確認します．</p>
-  <p class="sub">データサイエンス 第12回「AI入門①　特徴抽出」のデモ</p>
+  <p>手書き数字の画像から特徴量を求め，散布図（特徴空間）で数字の分かれ方を確認します．「分類」では，自分で引いた境界やk近傍法で数字を判定し，正解率を比べます．</p>
+  <p class="sub">データサイエンス 第12回「AI入門①　特徴抽出」・第13回「AI入門②　分類」のデモ</p>
+  <nav class="tabs" aria-label="表示の切り替え"><a href="#explore" id="tab-explore">特徴空間（第12回）</a><a href="#classify" id="tab-classify">分類（第13回）</a></nav>
 </header>
 
 <style>
@@ -42,32 +48,33 @@ button,select,input{font:inherit;color:inherit}
 .plot .fig{height:clamp(340px,52vw,540px)}
 .legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:15px;padding:4px 6px 6px;color:var(--mute)}
 .dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.ring{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px;border:2px solid var(--a)}
 .tri{display:inline-block;width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:12px solid var(--b);margin-right:6px;vertical-align:-1px}
 .side{display:grid;gap:16px}
 .card{background:var(--panel);border-radius:12px;padding:16px}
 .card h3{margin:0 0 10px;font-size:16px;color:var(--blue)}
-.seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.seg.two{grid-template-columns:repeat(2,minmax(0,1fr))}
 .seg button{min-height:44px;border:1px solid var(--line);background:var(--bg);border-radius:8px;cursor:pointer;font-weight:500}
 .seg button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:var(--onblue)}
 .row{display:grid;grid-template-columns:4.5em minmax(0,1fr);align-items:center;gap:8px;margin-top:10px}
 .row select{min-height:44px;font-size:16px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:0 10px}
-.th{display:flex;align-items:center;gap:10px;margin-top:12px}.th input{flex:1;accent-color:var(--blue);height:44px}
+.th{display:flex;align-items:center;gap:10px;margin-top:12px}.th input[type=range]{flex:1;accent-color:var(--blue);height:44px}
 .th output{font-weight:700;color:var(--blue);min-width:2.6em;text-align:right}
 .sel{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:start}
 .sel canvas{width:140px;height:140px;image-rendering:pixelated;border-radius:6px;background:#000}
 .vals{width:100%;border-collapse:collapse;font-size:15px}.vals td{padding:3px 0;border-bottom:1px solid var(--line)}
 .vals td:last-child{text-align:right;font-variant-numeric:tabular-nums;font-weight:500;white-space:nowrap}
-.chk{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:14px;color:var(--mute);min-height:32px}
+.chk{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:15px;min-height:36px}
 .hint{font-size:14px;color:var(--mute);margin:8px 0 0}
-#tip{position:absolute;pointer-events:none;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px;display:none;gap:8px;align-items:center;font-size:13px;box-shadow:0 4px 14px rgb(0 0 0/.15);z-index:2;white-space:nowrap}
-#tip canvas{width:48px;height:48px;image-rendering:pixelated;background:#000;border-radius:4px}
-#load{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute)}
+.tip{position:absolute;pointer-events:none;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px;display:none;gap:8px;align-items:center;font-size:13px;box-shadow:0 4px 14px rgb(0 0 0/.15);z-index:2;white-space:nowrap}
+.tip canvas{width:48px;height:48px;image-rendering:pixelated;background:#000;border-radius:4px}
+.load{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute)}
 @media(max-width:860px){.app{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.sel canvas{width:112px;height:112px}}
 </style>
-<main class="band app">
+<main class="band app" id="view-explore">
   <section class="plot" aria-label="特徴空間の散布図">
-    <div class="fig" id="fig"><svg id="sv" role="img" aria-label="散布図"></svg><div id="tip"></div><div id="load">データを読み込んでいます…</div></div>
+    <div class="fig" id="fig"><svg id="sv" role="img" aria-label="散布図"></svg><div class="tip" id="tip"></div><div class="load">データを読み込んでいます…</div></div>
     <div class="legend" id="legend"></div>
   </section>
   <div class="side">
@@ -89,23 +96,64 @@ button,select,input{font:inherit;color:inherit}
 </main>
 
 <style>
+.acc{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.acc div{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.acc b{display:block;font-size:clamp(26px,3vw,34px);line-height:1.1;color:var(--blue);font-variant-numeric:tabular-nums}
+.acc span{font-size:13px;color:var(--mute)}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.btns button{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--blue);background:var(--bg);color:var(--blue);font-weight:500;cursor:pointer}
+.btns button.main{background:var(--blue);color:var(--onblue)}
+#sv2{cursor:crosshair}
+</style>
+<main class="band app" id="view-classify" hidden>
+  <section class="plot" aria-label="分類の散布図">
+    <div class="fig" id="fig2"><canvas id="bg2"></canvas><svg id="sv2" role="img" aria-label="分類の散布図"></svg><div class="tip" id="tip2"></div><div class="load">データを読み込んでいます…</div></div>
+    <div class="legend" id="legend2"></div>
+  </section>
+  <div class="side">
+    <div class="card">
+      <h3>数字の組と特徴量</h3>
+      <div class="seg" id="pairs2"></div>
+      <div class="row"><label for="cx">横軸</label><select id="cx"></select></div>
+      <div class="row"><label for="cy">縦軸</label><select id="cy"></select></div>
+    </div>
+    <div class="card">
+      <h3>分類の方法</h3>
+      <div class="seg two" id="method"><button type="button" data-m="line" aria-pressed="true">自分で線を引く</button><button type="button" data-m="knn" aria-pressed="false">k近傍法</button></div>
+      <div id="line-ui">
+        <div class="row"><label for="bends">折れ</label><select id="bends"><option value="0">直線（2点）</option><option value="1">1回まで（3点）</option><option value="2">2回まで（4点）</option><option value="3">3回まで（5点）</option></select></div>
+        <p class="hint" id="linehint">散布図をクリックして点を置きます．</p>
+      </div>
+      <div id="knn-ui" hidden>
+        <div class="th"><label for="kk">k</label><input id="kk" type="range" min="1" max="25" step="2" value="5"><output id="kv">5</output></div>
+        <label class="chk"><input type="checkbox" id="std">標準化する（各特徴量の平均0・標準偏差1）</label>
+        <p class="hint">背景の色は，その位置の点をk近傍法で判定した結果です．</p>
+      </div>
+      <div class="btns"><button type="button" class="main" id="evalbtn">テストデータで評価</button><button type="button" id="reset">やり直し</button></div>
+    </div>
+    <div class="card">
+      <h3>正解率</h3>
+      <div class="acc"><div><span>学習データ</span><b id="acc-tr">－</b><span id="n-tr"></span></div><div><span>テストデータ</span><b id="acc-te">－</b><span id="n-te">評価ボタンで表示</span></div></div>
+      <p class="hint">学習データ（各数字100枚）を見て境界を決め，テストデータ（別の各100枚）で確かめます．</p>
+    </div>
+  </div>
+</main>
+
+<style>
 .thumbs{display:grid;gap:10px}.trow{display:flex;align-items:center;gap:8px;overflow-x:auto;padding-bottom:4px}
 .trow b{flex:none;width:2.2em;font-size:18px}.trow canvas{flex:none;width:44px;height:44px;image-rendering:pixelated;background:#000;border-radius:4px;cursor:pointer;border:2px solid transparent}
 .trow canvas.on{border-color:var(--blue)}
-</style>
-<section class="band" aria-labelledby="h-samp">
-  <h2 id="h-samp">サンプル画像</h2>
-  <div class="thumbs" id="thumbs"></div>
-</section>
-
-<style>
 .defs{width:100%;border-collapse:collapse;font-size:15px}.defs th,.defs td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
 .defs th{background:var(--blue);color:var(--onblue);font-weight:500}
 .try{margin:18px 0 0;padding-left:1.4em}.try li{margin:6px 0}
 .note{font-size:13px;color:var(--mute);margin-top:22px}
 @media(max-width:600px){.defs{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--mute);white-space:normal}}
 </style>
-<section class="band" aria-labelledby="h-def">
+<section class="band" id="more-explore" aria-labelledby="h-samp">
+  <h2 id="h-samp">サンプル画像</h2>
+  <div class="thumbs" id="thumbs"></div>
+</section>
+<section class="band" id="defs-explore" aria-labelledby="h-def">
   <h2 id="h-def">特徴量の定義</h2>
   <div class="scroll">
   <table class="defs stack">
@@ -119,22 +167,29 @@ button,select,input{font:inherit;color:inherit}
     </tbody>
   </table>
   </div>
-  <ol class="try">
+  <ol class="try" id="try-explore">
     <li>「6と9」で，横軸をインク量，縦軸を平均画素値にすると，点はどう並ぶか．縦軸を上半分の割合に変えるとどうなるか．</li>
     <li>「0と1」では，どの特徴量で2つの数字が分かれるか．</li>
     <li>「3と8」で，2つの数字をよく分ける特徴量の組はあるか．</li>
     <li>しきい値を20や240にすると，インク量と幅の値はどう変わるか．平均画素値は変わるか．</li>
   </ol>
-  <p class="note">データ：<a href="http://yann.lecun.com/exdb/mnist/">MNIST</a>（Yann LeCun，Corinna Cortes，Christopher J.C. Burges）の一部．数字ごとに100枚を使用しています（<a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>）．Colabの演習で使う画像とは一部が異なります．</p>
+  <ol class="try" id="try-classify" hidden>
+    <li>「6と9」（横軸：インク量，縦軸：上半分の割合）で直線を1本引き，学習データの正解率を上げる．その後，テストデータで評価する．</li>
+    <li>折れる回数を増やすと，学習データとテストデータの正解率はどう変わるか．</li>
+    <li>k近傍法でkを1，5，15に変えると，境界の形と正解率はどう変わるか．</li>
+    <li>「標準化する」をオンにすると，境界の形と正解率はどう変わるか．</li>
+  </ol>
+  <p class="note">データ：<a href="http://yann.lecun.com/exdb/mnist/">MNIST</a>（Yann LeCun，Corinna Cortes，Christopher J.C. Burges）の一部．数字ごとに学習データ100枚・テストデータ100枚を使用しています（<a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>）．第13回のColabの演習と同じ画像です．特徴空間タブは学習データのみを表示します．</p>
 </section>
 
 <script>
 new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true});
 {
-const F=[{n:"平均画素値",k:"mean",f:v=>v.toFixed(1)},{n:"標準偏差",k:"std",f:v=>v.toFixed(1)},{n:"インク量",k:"ink",f:v=>String(v)},{n:"上半分の割合",k:"upper",f:v=>v.toFixed(2)},{n:"幅",k:"width",f:v=>String(v)}];
+const F=[{n:"平均画素値",f:v=>v.toFixed(1)},{n:"標準偏差",f:v=>v.toFixed(1)},{n:"インク量",f:v=>String(v)},{n:"上半分の割合",f:v=>v.toFixed(2)},{n:"幅",f:v=>String(v)}];
 const PAIRS=[[6,9],[0,1],[1,7],[3,8]];
 const S={pair:[6,9],fx:2,fy:0,th:128,sel:null,hov:null};
-let D=[],feats=[];
+const C={pair:[6,9],fx:2,fy:3,m:"line",bends:0,pts:[],test:false,k:5,std:false,hov:null};
+let D=[],feats=[],f128=[];
 const $=id=>document.getElementById(id);
 const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 
@@ -144,64 +199,115 @@ function feat(p,th){
   const m=s/784;return[m,Math.sqrt(Math.max(s2/784-m*m,0)),ink,ink?up/ink:0,col.reduce((a,b)=>a+b,0)];
 }
 function recompute(){feats=D.map(d=>feat(d.p,S.th))}
-function inPair(){return D.map((d,i)=>i).filter(i=>S.pair.includes(D[i].d))}
-
 function nice(lo,hi,n){const span=hi-lo||1,raw=span/n,mag=10**Math.floor(Math.log10(raw)),st=[1,2,2.5,5,10].map(x=>x*mag).find(x=>x>=raw);
   const a=Math.floor(lo/st)*st,b=Math.ceil(hi/st)*st,t=[];for(let v=a;v<=b+st/2;v+=st)t.push(+v.toFixed(10));return{a,b,t,st}}
 function fmtTick(v,st){return st<1?v.toFixed(st<0.1?2:1):String(Math.round(v))}
-
-let px=[];
-function draw(){
-  const s=$("sv"),W=s.clientWidth,H=s.clientHeight;if(!W||!D.length)return;
+function frame(W,H,xs,ys,fx,fy){
   const small=W<520,ml=small?40:52,mr=14,mt=30,mb=small?44:56;
-  const idx=inPair(),xs=idx.map(i=>feats[i][S.fx]),ys=idx.map(i=>feats[i][S.fy]);
   const X=nice(Math.min(...xs),Math.max(...xs),small?4:7),Y=nice(Math.min(...ys),Math.max(...ys),small?4:6);
   const sx=v=>ml+(v-X.a)/(X.b-X.a||1)*(W-ml-mr),sy=v=>H-mb-(v-Y.a)/(Y.b-Y.a||1)*(H-mt-mb);
-  const ca=css("--a"),cb=css("--b"),ln=css("--line"),mu=css("--mute");
+  const ix=x=>X.a+(x-ml)/(W-ml-mr)*(X.b-X.a),iy=y=>Y.a+(H-mb-y)/(H-mt-mb)*(Y.b-Y.a);
+  const ln=css("--line"),mu=css("--mute"),ink=css("--ink");
   let h=`<g font-size="${small?12:13}" fill="${mu}">`;
   for(const t of X.t){const x=sx(t);h+=`<line x1="${x}" x2="${x}" y1="${mt}" y2="${H-mb}" stroke="${ln}"/><text x="${x}" y="${H-mb+18}" text-anchor="middle">${fmtTick(t,X.st)}</text>`}
   for(const t of Y.t){const y=sy(t);h+=`<line x1="${ml}" x2="${W-mr}" y1="${y}" y2="${y}" stroke="${ln}"/><text x="${ml-8}" y="${y+4}" text-anchor="end">${fmtTick(t,Y.st)}</text>`}
-  h+=`<text x="${(ml+W-mr)/2}" y="${H-8}" text-anchor="middle" font-size="14" fill="${css("--ink")}">${F[S.fx].n}</text>`;
-  h+=`<text x="${ml-6}" y="16" text-anchor="start" font-size="14" fill="${css("--ink")}">↑ ${F[S.fy].n}</text></g>`;
-  px=[];
-  for(const i of idx){const x=sx(feats[i][S.fx]),y=sy(feats[i][S.fy]);px.push([i,x,y]);
-    h+=D[i].d===S.pair[0]?`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.6" fill="${ca}" fill-opacity=".72"/>`
-      :`<path d="M${x.toFixed(1)} ${(y-5.5).toFixed(1)}l5 9h-10z" fill="${cb}" fill-opacity=".78"/>`}
+  h+=`<text x="${(ml+W-mr)/2}" y="${H-8}" text-anchor="middle" font-size="14" fill="${ink}">${F[fx].n}</text>`;
+  h+=`<text x="${ml-6}" y="16" text-anchor="start" font-size="14" fill="${ink}">↑ ${F[fy].n}</text></g>`;
+  return{h,sx,sy,ix,iy,ml,mr,mt,mb};
+}
+function mark(cls,x,y,hollow){const ca=css("--a"),cb=css("--b");
+  if(cls===0)return hollow?`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.4" fill="none" stroke="${ca}" stroke-width="1.8"/>`:`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.6" fill="${ca}" fill-opacity=".75"/>`;
+  return hollow?`<path d="M${x.toFixed(1)} ${(y-5.5).toFixed(1)}l5 9h-10z" fill="none" stroke="${cb}" stroke-width="1.8"/>`:`<path d="M${x.toFixed(1)} ${(y-5.5).toFixed(1)}l5 9h-10z" fill="${cb}" fill-opacity=".8"/>`}
+function paint(cv,p,mask,th){const c=cv.getContext("2d"),im=c.createImageData(28,28);
+  for(let i=0;i<784;i++){const v=p[i],o=i*4;if(mask&&v>th){im.data[o]=0;im.data[o+1]=112;im.data[o+2]=192}else{im.data[o]=im.data[o+1]=im.data[o+2]=v}im.data[o+3]=255}
+  c.putImageData(im,0,0)}
+function nearest(e,svg,px){const r=svg.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;let best=null,bd=14*14;
+  for(const [i,qx,qy] of px){const d=(qx-x)**2+(qy-y)**2;if(d<bd){bd=d;best=[i,qx,qy]}}return best}
+function showTip(tip,fig,n,k,fx,fy,vals){tip.style.display="flex";const fw=fig.clientWidth;tip.style.left=Math.min(n[1]+12,fw-170)+"px";tip.style.top=Math.max(n[2]-60,0)+"px";
+  tip.innerHTML=`<canvas width="28" height="28"></canvas><span>ラベル：${D[k].d}<br>${F[fx].n}：${F[fx].f(vals[k][fx])}<br>${F[fy].n}：${F[fy].f(vals[k][fy])}</span>`;paint(tip.querySelector("canvas"),D[k].p,false,128)}
+
+/* ---------- 特徴空間タブ ---------- */
+let px=[];
+const trainIdx=pair=>D.map((d,i)=>i).filter(i=>D[i].s===0&&pair.includes(D[i].d));
+function draw(){
+  const s=$("sv"),W=s.clientWidth,H=s.clientHeight;if(!W||!D.length)return;
+  const idx=trainIdx(S.pair),fr=frame(W,H,idx.map(i=>feats[i][S.fx]),idx.map(i=>feats[i][S.fy]),S.fx,S.fy);
+  let h=fr.h;px=[];
+  for(const i of idx){const x=fr.sx(feats[i][S.fx]),y=fr.sy(feats[i][S.fy]);px.push([i,x,y]);h+=mark(D[i].d===S.pair[0]?0:1,x,y,false)}
   for(const k of [S.hov,S.sel])if(k!=null){const q=px.find(p=>p[0]===k);if(q)h+=`<circle cx="${q[1]}" cy="${q[2]}" r="9" fill="none" stroke="${css("--ink")}" stroke-width="2"/>`}
   s.innerHTML=h;
 }
-
-function paint(cv,p,mask){const c=cv.getContext("2d"),im=c.createImageData(28,28),[r,g,b]=[0,112,192];
-  for(let i=0;i<784;i++){const v=p[i],o=i*4;if(mask&&v>S.th){im.data[o]=r;im.data[o+1]=g;im.data[o+2]=b}else{im.data[o]=im.data[o+1]=im.data[o+2]=v}im.data[o+3]=255}
-  c.putImageData(im,0,0)}
-
 function showSel(){
-  const i=S.sel;if(i==null){$("vals").innerHTML=F.map(f=>`<tr><td>${f.n}</td><td>－</td></tr>`).join("");return}
+  const i=S.sel;if(i==null)return;
   $("selt").textContent=`選んだ画像（ラベル：${D[i].d}）`;
-  paint($("cv"),D[i].p,$("mask").checked);
+  paint($("cv"),D[i].p,$("mask").checked,S.th);
   $("vals").innerHTML=F.map((f,k)=>`<tr><td>${f.n}</td><td>${f.f(feats[i][k])}</td></tr>`).join("");
   document.querySelectorAll(".trow canvas").forEach(c=>c.classList.toggle("on",+c.dataset.i===i));
 }
-
-function legend(){const n=S.pair.map(d=>D.filter(x=>x.d===d).length);
-  $("legend").innerHTML=`<span><i class="dot" style="background:var(--a)"></i>${S.pair[0]}（${n[0]}枚）</span><span><i class="tri"></i>${S.pair[1]}（${n[1]}枚）</span><span>点を選ぶと画像と特徴量を表示</span>`}
-
+function legend(el,pair,extra){
+  el.innerHTML=`<span><i class="dot" style="background:var(--a)"></i>${pair[0]}</span><span><i class="tri"></i>${pair[1]}</span>${extra}`}
 function thumbs(){
-  $("thumbs").innerHTML=S.pair.map(d=>`<div class="trow"><b style="color:var(--${d===S.pair[0]?"a":"b"})">${d}</b>${D.map((x,i)=>x.d===d?i:-1).filter(i=>i>=0).slice(0,16).map(i=>`<canvas width="28" height="28" data-i="${i}" tabindex="0" aria-label="ラベル${d}の画像"></canvas>`).join("")}</div>`).join("");
-  document.querySelectorAll(".trow canvas").forEach(c=>paint(c,D[+c.dataset.i].p,false));
+  $("thumbs").innerHTML=S.pair.map(d=>`<div class="trow"><b style="color:var(--${d===S.pair[0]?"a":"b"})">${d}</b>${trainIdx([d]).slice(0,16).map(i=>`<canvas width="28" height="28" data-i="${i}" tabindex="0" aria-label="ラベル${d}の画像"></canvas>`).join("")}</div>`).join("");
+  document.querySelectorAll(".trow canvas").forEach(c=>paint(c,D[+c.dataset.i].p,false,128));
 }
+function update(full){if(full)recompute();legend($("legend"),S.pair,"<span>学習データ（各100枚）・点を選ぶと画像と特徴量を表示</span>");draw();showSel()}
 
-function update(full){if(full)recompute();legend();draw();showSel()}
+/* ---------- 分類タブ ---------- */
+let px2=[],fr2=null;
+const pairIdx=(pair,s)=>D.map((d,i)=>i).filter(i=>D[i].s===s&&pair.includes(D[i].d));
+function lineSide(){ /* 境界の片側かどうかを返す関数．点が足りないときはnull */
+  const P=C.pts;if(P.length<2)return null;
+  if(P.length===2){const [a,b]=P;return(x,y)=>(b[0]-a[0])*(y-a[1])-(b[1]-a[1])*(x-a[0])>0}
+  const Q=[...P].sort((p,q)=>p[0]-q[0]);
+  return(x,y)=>{let j=0;while(j<Q.length-2&&x>Q[j+1][0])j++;const [x0,y0]=Q[j],[x1,y1]=Q[j+1];const fx=x1===x0?y0:y0+(y1-y0)*(x-x0)/(x1-x0);return y>fx};
+}
+function knnModel(){
+  const tr=pairIdx(C.pair,0),pts=tr.map(i=>[f128[i][C.fx],f128[i][C.fy],D[i].d===C.pair[0]?0:1]);
+  let mx=[0,0],sd=[1,1];
+  if(C.std){for(const j of [0,1]){const v=pts.map(p=>p[j]),m=v.reduce((a,b)=>a+b,0)/v.length;mx[j]=m;sd[j]=Math.sqrt(v.reduce((a,b)=>a+(b-m)**2,0)/v.length)||1}}
+  const Z=pts.map(p=>[(p[0]-mx[0])/sd[0],(p[1]-mx[1])/sd[1],p[2]]);
+  return(x,y)=>{const zx=(x-mx[0])/sd[0],zy=(y-mx[1])/sd[1];const d=Z.map(p=>[(p[0]-zx)**2+(p[1]-zy)**2,p[2]]).sort((a,b)=>a[0]-b[0]);
+    let v=0;for(let i=0;i<C.k;i++)v+=d[i][1];return v*2>C.k?1:0};
+}
+function classifier(){ /* (x,y)→0または1．線の場合は，学習データの正解率が高くなる向きにクラスを割り当てる */
+  if(C.m==="knn")return knnModel();
+  const side=lineSide();if(!side)return null;
+  const tr=pairIdx(C.pair,0);let ok=0;for(const i of tr){const c=D[i].d===C.pair[0]?0:1;if((side(f128[i][C.fx],f128[i][C.fy])?1:0)===c)ok++}
+  const flip=ok<tr.length-ok;return(x,y)=>(side(x,y)?1:0)^(flip?1:0);
+}
+function accuracy(fn,s){const idx=pairIdx(C.pair,s);let ok=0;for(const i of idx)if(fn(f128[i][C.fx],f128[i][C.fy])===(D[i].d===C.pair[0]?0:1))ok++;return[ok,idx.length]}
+function draw2(){
+  const s=$("sv2"),W=s.clientWidth,H=s.clientHeight;if(!W||!D.length)return;
+  const all=[...pairIdx(C.pair,0),...pairIdx(C.pair,1)];
+  fr2=frame(W,H,all.map(i=>f128[i][C.fx]),all.map(i=>f128[i][C.fy]),C.fx,C.fy);
+  const fn=classifier(),bg=$("bg2"),dpr=1;bg.width=W*dpr;bg.height=H*dpr;const g=bg.getContext("2d");g.clearRect(0,0,W,H);
+  if(fn){const cell=W<520?6:5,ca=css("--a"),cb=css("--b");g.globalAlpha=.16;
+    for(let y=fr2.mt;y<H-fr2.mb;y+=cell)for(let x=fr2.ml;x<W-fr2.mr;x+=cell){g.fillStyle=fn(fr2.ix(x+cell/2),fr2.iy(y+cell/2))?cb:ca;g.fillRect(x,y,cell,cell)}g.globalAlpha=1}
+  let h=fr2.h;px2=[];
+  for(const i of pairIdx(C.pair,0)){const x=fr2.sx(f128[i][C.fx]),y=fr2.sy(f128[i][C.fy]);px2.push([i,x,y]);h+=mark(D[i].d===C.pair[0]?0:1,x,y,false)}
+  if(C.test)for(const i of pairIdx(C.pair,1)){const x=fr2.sx(f128[i][C.fx]),y=fr2.sy(f128[i][C.fy]);px2.push([i,x,y]);h+=mark(D[i].d===C.pair[0]?0:1,x,y,true)}
+  if(C.m==="line"&&C.pts.length){const ink=css("--ink");
+    const Q=C.pts.length>2?[...C.pts].sort((p,q)=>p[0]-q[0]):C.pts,sp=Q.map(p=>[fr2.sx(p[0]),fr2.sy(p[1])]);
+    if(sp.length>=2){const ext=(a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy)||1,t=4000/L;return[[a[0]-dx*t,a[1]-dy*t],[b[0]+dx*t,b[1]+dy*t]]};
+      let path;if(sp.length===2){const [p0,p1]=ext(sp[0],sp[1]);path=[p0,p1]}else{const s0=ext(sp[0],sp[1])[0],s1=ext(sp[sp.length-2],sp[sp.length-1])[1];path=[s0,...sp,s1]}
+      h+=`<clipPath id="cp"><rect x="${fr2.ml}" y="${fr2.mt}" width="${W-fr2.ml-fr2.mr}" height="${H-fr2.mt-fr2.mb}"/></clipPath><polyline clip-path="url(#cp)" points="${path.map(p=>p.map(v=>v.toFixed(1)).join(",")).join(" ")}" fill="none" stroke="${ink}" stroke-width="2.5"/>`}
+    for(const p of sp)h+=`<circle cx="${p[0]}" cy="${p[1]}" r="6" fill="${css("--bg")}" stroke="${ink}" stroke-width="2.5"/>`}
+  if(C.hov!=null){const q=px2.find(p=>p[0]===C.hov);if(q)h+=`<circle cx="${q[1]}" cy="${q[2]}" r="9" fill="none" stroke="${css("--ink")}" stroke-width="2"/>`}
+  s.innerHTML=h;
+  const [o,n]=fn?accuracy(fn,0):[0,0];$("acc-tr").textContent=fn?(o/n).toFixed(3):"－";$("n-tr").textContent=fn?`正解 ${o} / ${n}枚`:"境界がまだありません";
+  if(fn&&C.test){const [o2,n2]=accuracy(fn,1);$("acc-te").textContent=(o2/n2).toFixed(3);$("n-te").textContent=`正解 ${o2} / ${n2}枚（白抜きの点）`}else{$("acc-te").textContent="－";$("n-te").textContent="評価ボタンで表示"}
+  const need=C.bends+2-C.pts.length;$("linehint").textContent=need>0?`散布図をクリックして点を置きます（あと${need}点）．`:"点を置き終わりました．やり直すときは「やり直し」を押します．";
+  legend($("legend2"),C.pair,`<span><i class="ring"></i>白抜き：テストデータ</span>`);
+}
+function resetLine(){C.pts=[];C.test=false;draw2()}
 
-function nearest(e){const r=$("sv").getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;let best=null,bd=14*14;
-  for(const [i,qx,qy] of px){const d=(qx-x)**2+(qy-y)**2;if(d<bd){bd=d;best=[i,qx,qy]}}return best}
-
-$("pairs").innerHTML=PAIRS.map(p=>`<button type="button" data-p="${p}" aria-pressed="${p+""===S.pair+""}">${p[0]}と${p[1]}</button>`).join("");
-for(const id of ["fx","fy"])$(id).innerHTML=F.map((f,k)=>`<option value="${k}">${f.n}</option>`).join("");
-$("fx").value=S.fx;$("fy").value=S.fy;
+/* ---------- 共通の操作 ---------- */
+for(const [id,st] of [["pairs",S],["pairs2",C]])$(id).innerHTML=PAIRS.map(p=>`<button type="button" data-p="${p}" aria-pressed="${p+""===st.pair+""}">${p[0]}と${p[1]}</button>`).join("");
+for(const id of ["fx","fy","cx","cy"])$(id).innerHTML=F.map((f,k)=>`<option value="${k}">${f.n}</option>`).join("");
+$("fx").value=S.fx;$("fy").value=S.fy;$("cx").value=C.fx;$("cy").value=C.fy;
 $("pairs").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;S.pair=b.dataset.p.split(",").map(Number);
   document.querySelectorAll("#pairs button").forEach(x=>x.setAttribute("aria-pressed",x===b));
-  if(S.sel!=null&&!S.pair.includes(D[S.sel].d))S.sel=D.findIndex(x=>x.d===S.pair[0]);thumbs();update(false)});
+  if(S.sel!=null&&!S.pair.includes(D[S.sel].d))S.sel=trainIdx(S.pair)[0];thumbs();update(false)});
 $("fx").addEventListener("change",e=>{S.fx=+e.target.value;update(false)});
 $("fy").addEventListener("change",e=>{S.fy=+e.target.value;update(false)});
 $("th").addEventListener("input",e=>{S.th=+e.target.value;$("thv").textContent=S.th;update(true)});
@@ -209,21 +315,43 @@ $("mask").addEventListener("change",showSel);
 $("thumbs").addEventListener("click",e=>{const c=e.target.closest("canvas");if(c){S.sel=+c.dataset.i;update(false)}});
 $("thumbs").addEventListener("keydown",e=>{const c=e.target.closest("canvas");if(c&&(e.key==="Enter"||e.key===" ")){e.preventDefault();S.sel=+c.dataset.i;update(false)}});
 const sv=$("sv"),tip=$("tip");
-sv.addEventListener("pointermove",e=>{const n=nearest(e);const k=n?n[0]:null;
-  if(k!==S.hov){S.hov=k;draw()}
-  if(n){tip.style.display="flex";const fw=$("fig").clientWidth;tip.style.left=Math.min(n[1]+12,fw-170)+"px";tip.style.top=Math.max(n[2]-60,0)+"px";
-    tip.innerHTML=`<canvas width="28" height="28"></canvas><span>ラベル：${D[k].d}<br>${F[S.fx].n}：${F[S.fx].f(feats[k][S.fx])}<br>${F[S.fy].n}：${F[S.fy].f(feats[k][S.fy])}</span>`;paint(tip.querySelector("canvas"),D[k].p,false)}
-  else tip.style.display="none"});
+sv.addEventListener("pointermove",e=>{const n=nearest(e,sv,px),k=n?n[0]:null;if(k!==S.hov){S.hov=k;draw()}if(n)showTip(tip,$("fig"),n,k,S.fx,S.fy,feats);else tip.style.display="none"});
 sv.addEventListener("pointerleave",()=>{S.hov=null;tip.style.display="none";draw()});
-sv.addEventListener("click",e=>{const n=nearest(e);if(n){S.sel=n[0];update(false)}});
-const ro=new ResizeObserver(draw);ro.observe(sv);
-const mo=new MutationObserver(draw);mo.observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
-matchMedia("(prefers-color-scheme: dark)").addEventListener("change",draw);
+sv.addEventListener("click",e=>{const n=nearest(e,sv,px);if(n){S.sel=n[0];update(false)}});
+
+$("pairs2").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;C.pair=b.dataset.p.split(",").map(Number);
+  document.querySelectorAll("#pairs2 button").forEach(x=>x.setAttribute("aria-pressed",x===b));resetLine()});
+$("cx").addEventListener("change",e=>{C.fx=+e.target.value;resetLine()});
+$("cy").addEventListener("change",e=>{C.fy=+e.target.value;resetLine()});
+$("method").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;C.m=b.dataset.m;
+  document.querySelectorAll("#method button").forEach(x=>x.setAttribute("aria-pressed",x===b));
+  $("line-ui").hidden=C.m!=="line";$("knn-ui").hidden=C.m!=="knn";$("reset").hidden=C.m!=="line";C.test=false;draw2()});
+$("bends").addEventListener("change",e=>{C.bends=+e.target.value;resetLine()});
+$("kk").addEventListener("input",e=>{C.k=+e.target.value;$("kv").textContent=C.k;draw2()});
+$("std").addEventListener("change",e=>{C.std=e.target.checked;draw2()});
+$("evalbtn").addEventListener("click",()=>{C.test=true;draw2()});
+$("reset").addEventListener("click",resetLine);
+const sv2=$("sv2"),tip2=$("tip2");
+sv2.addEventListener("click",e=>{if(C.m!=="line"||!fr2||C.pts.length>=C.bends+2)return;const r=sv2.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
+  if(x<fr2.ml||x>r.width-fr2.mr||y<fr2.mt||y>r.height-fr2.mb)return;C.pts.push([fr2.ix(x),fr2.iy(y)]);C.test=false;draw2()});
+sv2.addEventListener("pointermove",e=>{const n=nearest(e,sv2,px2),k=n?n[0]:null;if(k!==C.hov){C.hov=k;draw2()}if(n)showTip(tip2,$("fig2"),n,k,C.fx,C.fy,f128);else tip2.style.display="none"});
+sv2.addEventListener("pointerleave",()=>{C.hov=null;tip2.style.display="none";draw2()});
+
+function route(){const v=location.hash==="#classify"?"classify":"explore";
+  $("view-explore").hidden=v!=="explore";$("more-explore").hidden=v!=="explore";$("view-classify").hidden=v!=="classify";
+  $("try-explore").hidden=v!=="explore";$("try-classify").hidden=v!=="classify";$("h-def").textContent=v==="explore"?"特徴量の定義":"特徴量の定義と確認すること";
+  $("tab-explore").toggleAttribute("aria-current",false);$("tab-classify").toggleAttribute("aria-current",false);
+  $("tab-"+v).setAttribute("aria-current","page");requestAnimationFrame(()=>{draw();draw2()})}
+addEventListener("hashchange",route);route();
+const ro=new ResizeObserver(()=>{draw();draw2()});ro.observe(sv);ro.observe(sv2);
+new MutationObserver(()=>{draw();draw2()}).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change",()=>{draw();draw2()});
 
 fetch("data.json").then(r=>r.json()).then(rows=>{
-  D=rows.map(r=>({d:r.d,p:Uint8Array.from(atob(r.p),c=>c.charCodeAt(0))}));
-  $("load").remove();S.sel=D.findIndex(x=>x.d===S.pair[0]);recompute();thumbs();update(false);
-}).catch(()=>{$("load").textContent="データを読み込めませんでした．ページを再読み込みしてください．"});
+  D=rows.map(r=>({d:r.d,s:r.s??0,p:Uint8Array.from(atob(r.p),c=>c.charCodeAt(0))}));
+  document.querySelectorAll(".load").forEach(x=>x.remove());
+  f128=D.map(d=>feat(d.p,128));S.sel=trainIdx(S.pair)[0];recompute();thumbs();update(false);draw2();
+}).catch(()=>{document.querySelectorAll(".load").forEach(x=>x.textContent="データを読み込めませんでした．ページを再読み込みしてください．")});
 }
 </script>
 </body>
