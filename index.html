@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>特徴空間エクスプローラ</title>
-<meta name="claude:search" content="手書き数字（MNIST）の画像から特徴量を求め，散布図（特徴空間）で数字の分かれ方を確かめ，分類を試す教材ページ．特徴空間タブでは特徴量としきい値を選んで点の配置を観察し，分類タブでは直線や折れ線の境界を自分で引くか，k近傍法で境界を作り，学習データとテストデータの正解率を比べる．青と白を基調にした講義用の対話型デモ．">
+<meta name="claude:search" content="手書き数字（MNIST）の画像から特徴量を求め，散布図（特徴空間）で数字の分かれ方を確かめ，分類と回帰を試す教材ページ．回帰タブでは勉強時間から点数を予測する直線の傾きと切片を動かし，平均二乗誤差を最小二乗法やニューラルネットワークと比べる．特徴空間タブでは特徴量としきい値を選んで点の配置を観察し，分類タブでは直線や折れ線の境界を自分で引くか，k近傍法で境界を作り，学習データとテストデータの正解率を比べる．青と白を基調にした講義用の対話型デモ．">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -37,9 +37,9 @@ button,select,input{font:inherit;color:inherit}
 </style>
 <header class="band top">
   <h1>特徴空間エクスプローラ</h1>
-  <p>手書き数字の画像から特徴量を求め，散布図（特徴空間）で数字の分かれ方を確認します．「分類」では，自分で引いた境界やk近傍法で数字を判定し，正解率を比べます．</p>
-  <p class="sub">データサイエンス 第12回「AI入門①　特徴抽出」・第13回「AI入門②　分類」のデモ</p>
-  <nav class="tabs" aria-label="表示の切り替え"><a href="#explore" id="tab-explore">特徴空間（第12回）</a><a href="#classify" id="tab-classify">分類（第13回）</a></nav>
+  <p>手書き数字の画像から特徴量を求め，散布図（特徴空間）で数字の分かれ方を確認します．「分類」では，自分で引いた境界やk近傍法で数字を判定し，正解率を比べます．「回帰」では，直線で点数を予測し，誤差を比べます．</p>
+  <p class="sub">データサイエンス 第12回「AI入門①　特徴抽出」・第13回「AI入門②　分類」・第14回「AI入門③　回帰」のデモ</p>
+  <nav class="tabs" aria-label="表示の切り替え"><a href="#explore" id="tab-explore">特徴空間（第12回）</a><a href="#classify" id="tab-classify">分類（第13回）</a><a href="#regress" id="tab-regress">回帰（第14回）</a></nav>
 </header>
 
 <style>
@@ -140,6 +140,36 @@ button,select,input{font:inherit;color:inherit}
 </main>
 
 <style>
+.vals2{width:100%;border-collapse:collapse;font-size:15px;margin-top:10px}.vals2 td{padding:4px 0;border-bottom:1px solid var(--line)}
+.vals2 td:last-child{text-align:right;font-variant-numeric:tabular-nums;font-weight:500;white-space:nowrap}
+.sw{display:inline-block;width:18px;height:0;border-top:3px solid var(--ink);margin-right:6px;vertical-align:4px}
+.sw.ls{border-top:3px dashed var(--b)}.sw.ai{border-top:3px dotted #2e9b5f}
+</style>
+<main class="band app" id="view-regress" hidden>
+  <section class="plot" aria-label="回帰の散布図">
+    <div class="fig" id="fig3"><svg id="sv3" role="img" aria-label="勉強時間と点数の散布図"></svg></div>
+    <div class="legend" id="legend3"></div>
+  </section>
+  <div class="side">
+    <div class="card">
+      <h3>自分の直線　ŷ = a x + b</h3>
+      <div class="th"><label for="ra">傾き a</label><input id="ra" type="range" min="0" max="10" step="0.1" value="3"><output id="rav">3.0</output></div>
+      <div class="th"><label for="rb">切片 b</label><input id="rb" type="range" min="0" max="80" step="1" value="50"><output id="rbv">50</output></div>
+      <label class="chk"><input type="checkbox" id="rsq">誤差の2乗を正方形で表示</label>
+      <label class="chk"><input type="checkbox" id="rls">最小二乗法の直線を表示</label>
+      <label class="chk"><input type="checkbox" id="rai">AI（ニューラルネットワーク）の予測を表示</label>
+      <div class="btns"><button type="button" class="main" id="revalbtn">テストデータで評価</button><button type="button" id="rreset">初期値に戻す</button></div>
+    </div>
+    <div class="card">
+      <h3>平均二乗誤差（MSE）</h3>
+      <div class="acc"><div><span>学習データ（15人）</span><b id="rmse-tr">－</b><span>小さいほど良い</span></div><div><span>テストデータ（5人）</span><b id="rmse-te">－</b><span id="rn-te">評価ボタンで表示</span></div></div>
+      <table class="vals2" id="rcmp"></table>
+    </div>
+  </div>
+</main>
+
+
+<style>
 .thumbs{display:grid;gap:10px}.trow{display:flex;align-items:center;gap:8px;overflow-x:auto;padding-bottom:4px}
 .trow b{flex:none;width:2.2em;font-size:18px}.trow canvas{flex:none;width:44px;height:44px;image-rendering:pixelated;background:#000;border-radius:4px;cursor:pointer;border:2px solid transparent}
 .trow canvas.on{border-color:var(--blue)}
@@ -155,7 +185,7 @@ button,select,input{font:inherit;color:inherit}
 </section>
 <section class="band" id="defs-explore" aria-labelledby="h-def">
   <h2 id="h-def">特徴量の定義</h2>
-  <div class="scroll">
+  <div class="scroll" id="defs-mnist">
   <table class="defs stack">
     <thead><tr><th>特徴量</th><th>求め方</th><th>NumPyの式（img：28×28の配列）</th></tr></thead>
     <tbody>
@@ -173,13 +203,32 @@ button,select,input{font:inherit;color:inherit}
     <li>「3と8」で，2つの数字をよく分ける特徴量の組はあるか．</li>
     <li>しきい値を20や240にすると，インク量と幅の値はどう変わるか．平均画素値は変わるか．</li>
   </ol>
+  <div class="scroll" id="defs-reg" hidden>
+  <table class="defs stack">
+    <thead><tr><th>用語</th><th>意味</th><th>NumPyの式</th></tr></thead>
+    <tbody>
+      <tr><td>予測値</td><td>直線で求めた点数 ŷ = a x + b</td><td><code>y_pred = a * x + b</code></td></tr>
+      <tr><td>誤差</td><td>実際の点数 − 予測値</td><td><code>y - y_pred</code></td></tr>
+      <tr><td>平均二乗誤差（MSE）</td><td>誤差の2乗の平均</td><td><code>np.mean((y - y_pred) ** 2)</code></td></tr>
+      <tr><td>最小二乗法の傾き</td><td>偏差の積の和 ÷ xの偏差平方和</td><td><code>np.sum(dx * dy) / np.sum(dx ** 2)</code></td></tr>
+      <tr><td>最小二乗法の切片</td><td>yの平均 − 傾き × xの平均</td><td><code>np.mean(y) - a * np.mean(x)</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <ol class="try" id="try-regress" hidden>
+    <li>傾きと切片を動かし，学習データのMSEをできるだけ小さくする．</li>
+    <li>「誤差の2乗を正方形で表示」をオンにして，MSEが小さくなるときに正方形がどう変わるかを見る．</li>
+    <li>「最小二乗法の直線を表示」をオンにして，自分の直線と比べる．</li>
+    <li>「テストデータで評価」を押し，自分の直線・最小二乗法・AIのうち，テストデータのMSEが最も小さいものを確認する．</li>
+  </ol>
   <ol class="try" id="try-classify" hidden>
     <li>「6と9」（横軸：インク量，縦軸：上半分の割合）で直線を1本引き，学習データの正解率を上げる．その後，テストデータで評価する．</li>
     <li>折れる回数を増やすと，学習データとテストデータの正解率はどう変わるか．</li>
     <li>k近傍法でkを1，5，15に変えると，境界の形と正解率はどう変わるか．</li>
     <li>「標準化する」をオンにすると，境界の形と正解率はどう変わるか．</li>
   </ol>
-  <p class="note">データ：<a href="http://yann.lecun.com/exdb/mnist/">MNIST</a>（Yann LeCun，Corinna Cortes，Christopher J.C. Burges）の一部．数字ごとに学習データ100枚・テストデータ100枚を使用しています（<a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>）．第13回のColabの演習と同じ画像です．特徴空間タブは学習データのみを表示します．</p>
+  <p class="note" id="note-mnist">データ：<a href="http://yann.lecun.com/exdb/mnist/">MNIST</a>（Yann LeCun，Corinna Cortes，Christopher J.C. Burges）の一部．数字ごとに学習データ100枚・テストデータ100枚を使用しています（<a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>）．第13回のColabの演習と同じ画像です．特徴空間タブは学習データのみを表示します．</p>
+  <p class="note" id="note-reg" hidden>データ：勉強時間（時間）とテストの点数の模擬データ（架空の値，学習データ15人・テストデータ5人）．第14回のColabの演習と同じ値です．AIの曲線は，作成時に同じデータで学習させた計算例です（Colabでの結果とは多少異なります）．</p>
 </section>
 
 <script>
@@ -211,8 +260,8 @@ function frame(W,H,xs,ys,fx,fy){
   let h=`<g font-size="${small?12:13}" fill="${mu}">`;
   for(const t of X.t){const x=sx(t);h+=`<line x1="${x}" x2="${x}" y1="${mt}" y2="${H-mb}" stroke="${ln}"/><text x="${x}" y="${H-mb+18}" text-anchor="middle">${fmtTick(t,X.st)}</text>`}
   for(const t of Y.t){const y=sy(t);h+=`<line x1="${ml}" x2="${W-mr}" y1="${y}" y2="${y}" stroke="${ln}"/><text x="${ml-8}" y="${y+4}" text-anchor="end">${fmtTick(t,Y.st)}</text>`}
-  h+=`<text x="${(ml+W-mr)/2}" y="${H-8}" text-anchor="middle" font-size="14" fill="${ink}">${F[fx].n}</text>`;
-  h+=`<text x="${ml-6}" y="16" text-anchor="start" font-size="14" fill="${ink}">↑ ${F[fy].n}</text></g>`;
+  h+=`<text x="${(ml+W-mr)/2}" y="${H-8}" text-anchor="middle" font-size="14" fill="${ink}">${typeof fx==="string"?fx:F[fx].n}</text>`;
+  h+=`<text x="${ml-6}" y="16" text-anchor="start" font-size="14" fill="${ink}">↑ ${typeof fy==="string"?fy:F[fy].n}</text></g>`;
   return{h,sx,sy,ix,iy,ml,mr,mt,mb};
 }
 function mark(cls,x,y,hollow){const ca=css("--a"),cb=css("--b");
@@ -337,15 +386,56 @@ sv2.addEventListener("click",e=>{if(C.m!=="line"||!fr2||C.pts.length>=C.bends+2)
 sv2.addEventListener("pointermove",e=>{const n=nearest(e,sv2,px2),k=n?n[0]:null;if(k!==C.hov){C.hov=k;draw2()}if(n)showTip(tip2,$("fig2"),n,k,C.fx,C.fy,f128);else tip2.style.display="none"});
 sv2.addEventListener("pointerleave",()=>{C.hov=null;tip2.style.display="none";draw2()});
 
-function route(){const v=location.hash==="#classify"?"classify":"explore";
-  $("view-explore").hidden=v!=="explore";$("more-explore").hidden=v!=="explore";$("view-classify").hidden=v!=="classify";
-  $("try-explore").hidden=v!=="explore";$("try-classify").hidden=v!=="classify";$("h-def").textContent=v==="explore"?"特徴量の定義":"特徴量の定義と確認すること";
-  $("tab-explore").toggleAttribute("aria-current",false);$("tab-classify").toggleAttribute("aria-current",false);
-  $("tab-"+v).setAttribute("aria-current","page");requestAnimationFrame(()=>{draw();draw2()})}
+/* ---------- 回帰タブ ---------- */
+const RX=[1.5,2.0,3.0,3.5,4.0,4.5,5.5,6.0,6.5,7.0,7.5,8.0,8.5,9.5,10.0],RY=[44,56,57,54,54,65,57,80,74,75,74,77,90,91,97];
+const TX=[0.5,1.0,2.5,5.0,9.0],TY=[36,40,61,64,82];
+const AIG=[41.8, 42.3, 42.7, 43.1, 43.5, 43.9, 44.3, 44.7, 45.1, 45.5, 46.0, 46.4, 46.8, 47.2, 47.6, 48.0, 48.4, 48.8, 49.2, 49.7, 50.1, 50.5, 50.9, 51.3, 51.7, 52.1, 52.5, 52.9, 53.3, 53.8, 54.2, 54.6, 55.0, 55.4, 55.8, 56.2, 56.6, 57.0, 57.5, 57.9, 58.3, 58.8, 59.3, 59.9, 60.4, 60.9, 61.5, 62.0, 62.5, 63.0, 63.6, 64.1, 64.7, 65.2, 65.7, 66.2, 66.9, 67.5, 68.2, 68.8, 69.4, 70.1, 70.7, 71.3, 72.0, 72.6, 73.3, 73.9, 74.5, 75.2, 75.8, 76.4, 77.1, 77.7, 78.3, 79.0, 79.6, 80.3, 80.9, 81.5, 82.2, 82.8, 83.4, 84.1, 84.7, 85.4, 86.0, 86.6, 87.3, 87.9, 88.5, 89.2, 89.8, 90.5, 91.1, 91.7, 92.4, 93.0, 93.6, 94.3, 94.9, 95.6, 96.2, 96.8, 97.5, 98.1];
+const R={a:3,b:50,sq:false,ls:false,ai:false,test:false};
+const mean=v=>v.reduce((p,q)=>p+q,0)/v.length;
+const LS=(()=>{const mx=mean(RX),my=mean(RY);let sxy=0,sxx=0;RX.forEach((x,i)=>{sxy+=(x-mx)*(RY[i]-my);sxx+=(x-mx)**2});const a=sxy/sxx;return{a,b:my-a*mx}})();
+const aiAt=x=>{const k=Math.min(Math.max(x/0.1,0),AIG.length-1),i=Math.floor(k),t=k-i;return i+1<AIG.length?AIG[i]*(1-t)+AIG[i+1]*t:AIG[i]};
+const mse=(f,xs,ys)=>mean(xs.map((x,i)=>(ys[i]-f(x))**2));
+function draw3(){
+  const s=$("sv3"),W=s.clientWidth,H=s.clientHeight;if(!W)return;
+  const fr=frame(W,H,[0,10],[0,100],"勉強時間 x（時間）","点数 y");
+  const own=x=>R.a*x+R.b,lsf=x=>LS.a*x+LS.b;
+  let h=fr.h+`<clipPath id="cp3"><rect x="${fr.ml}" y="${fr.mt}" width="${W-fr.ml-fr.mr}" height="${H-fr.mt-fr.mb}"/></clipPath><g clip-path="url(#cp3)">`;
+  const ink=css("--ink"),cb=css("--b"),ca=css("--a"),mu=css("--mute");
+  const pts=R.test?[...RX.map((x,i)=>[x,RY[i],0]),...TX.map((x,i)=>[x,TY[i],1])]:RX.map((x,i)=>[x,RY[i],0]);
+  for(const [x,y,t] of pts){const X=fr.sx(x),Y1=fr.sy(y),Y2=fr.sy(own(x)),d=Y2-Y1;
+    if(R.sq){h+=`<rect x="${X}" y="${Math.min(Y1,Y2)}" width="${Math.abs(d)}" height="${Math.abs(d)}" fill="${t?cb:ca}" fill-opacity=".14" stroke="${t?cb:ca}" stroke-opacity=".5"/>`}
+    h+=`<line x1="${X}" x2="${X}" y1="${Y1}" y2="${Y2}" stroke="${t?cb:"#d23c3c"}" stroke-width="1.6"/>`}
+  const seg=(f,st,col)=>{let d="";for(let x=0;x<=10.001;x+=0.1)d+=(d?"L":"M")+fr.sx(x).toFixed(1)+" "+fr.sy(f(x)).toFixed(1);return`<path d="${d}" fill="none" stroke="${col}" stroke-width="3" ${st}/>`};
+  if(R.ai)h+=seg(aiAt,'stroke-dasharray="2 5" stroke-linecap="round"',"#2e9b5f");
+  if(R.ls)h+=seg(lsf,'stroke-dasharray="8 6"',cb);
+  h+=seg(own,"",ink)+"</g>";
+  for(const [x,y,t] of pts){h+=mark(t?1:0,fr.sx(x),fr.sy(y),!!t)}
+  s.innerHTML=h;
+  $("rmse-tr").textContent=mse(own,RX,RY).toFixed(1);
+  if(R.test){$("rmse-te").textContent=mse(own,TX,TY).toFixed(1);$("rn-te").textContent="白抜きの点（5人）"}else{$("rmse-te").textContent="－";$("rn-te").textContent="評価ボタンで表示"}
+  const rows=[["自分の直線",`a = ${R.a.toFixed(1)}, b = ${R.b}`,mse(own,RX,RY),mse(own,TX,TY)]];
+  if(R.ls)rows.push(["最小二乗法",`a = ${LS.a.toFixed(2)}, b = ${LS.b.toFixed(2)}`,mse(lsf,RX,RY),mse(lsf,TX,TY)]);
+  if(R.ai)rows.push(["AI（計算例）","曲線",mse(aiAt,RX,RY),mse(aiAt,TX,TY)]);
+  $("rcmp").innerHTML=`<tr><td>方法</td><td>学習MSE</td><td>テストMSE</td></tr>`+rows.map(r=>`<tr><td>${r[0]}<br><span style="font-size:12px;color:${mu}">${r[1]}</span></td><td>${r[2].toFixed(1)}</td><td>${R.test?r[3].toFixed(1):"－"}</td></tr>`).join("");
+  $("legend3").innerHTML=`<span><i class="dot" style="background:var(--a)"></i>学習データ</span>${R.test?'<span><i class="tri" style="border-bottom-color:var(--b)"></i>テストデータ</span>':""}<span><i class="sw"></i>自分の直線</span>${R.ls?'<span><i class="sw ls"></i>最小二乗法</span>':""}${R.ai?'<span><i class="sw ai"></i>AI</span>':""}<span style="color:#d23c3c">｜誤差</span>`;
+}
+$("ra").addEventListener("input",e=>{R.a=+e.target.value;$("rav").textContent=R.a.toFixed(1);draw3()});
+$("rb").addEventListener("input",e=>{R.b=+e.target.value;$("rbv").textContent=R.b;draw3()});
+for(const [id,k] of [["rsq","sq"],["rls","ls"],["rai","ai"]])$(id).addEventListener("change",e=>{R[k]=e.target.checked;draw3()});
+$("revalbtn").addEventListener("click",()=>{R.test=true;draw3()});
+$("rreset").addEventListener("click",()=>{R.a=3;R.b=50;R.test=false;$("ra").value=3;$("rb").value=50;$("rav").textContent="3.0";$("rbv").textContent="50";draw3()});
+
+function route(){const v=location.hash==="#classify"?"classify":location.hash==="#regress"?"regress":"explore";
+  $("view-explore").hidden=v!=="explore";$("more-explore").hidden=v!=="explore";$("view-classify").hidden=v!=="classify";$("view-regress").hidden=v!=="regress";
+  $("try-explore").hidden=v!=="explore";$("try-classify").hidden=v!=="classify";$("try-regress").hidden=v!=="regress";
+  $("defs-mnist").hidden=v==="regress";$("defs-reg").hidden=v!=="regress";$("note-mnist").hidden=v==="regress";$("note-reg").hidden=v!=="regress";
+  $("h-def").textContent=v==="explore"?"特徴量の定義":v==="classify"?"特徴量の定義と確認すること":"用語と式，確認すること";
+  for(const t of ["explore","classify","regress"])$("tab-"+t).toggleAttribute("aria-current",false);
+  $("tab-"+v).setAttribute("aria-current","page");requestAnimationFrame(()=>{draw();draw2();draw3()})}
 addEventListener("hashchange",route);route();
-const ro=new ResizeObserver(()=>{draw();draw2()});ro.observe(sv);ro.observe(sv2);
-new MutationObserver(()=>{draw();draw2()}).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
-matchMedia("(prefers-color-scheme: dark)").addEventListener("change",()=>{draw();draw2()});
+const ro=new ResizeObserver(()=>{draw();draw2();draw3()});ro.observe(sv);ro.observe(sv2);ro.observe($("sv3"));
+new MutationObserver(()=>{draw();draw2();draw3()}).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change",()=>{draw();draw2();draw3()});
 
 fetch("data.json").then(r=>r.json()).then(rows=>{
   D=rows.map(r=>({d:r.d,s:r.s??0,p:Uint8Array.from(atob(r.p),c=>c.charCodeAt(0))}));
